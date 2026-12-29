@@ -1,4 +1,4 @@
-# Nanitek — Generador clásico v0.3.0
+# Nanitek — Generador clásico v0.4.0
 Herramienta de producción interna. Creatividad con propósito.
 
 ## Empezar en Windows
@@ -38,3 +38,7 @@ GitHub Pages: rama main, carpeta /docs. Tras cada cambio, ejecutar npm run build
 ## Cambios v0.3
 - Nuevo estilo predeterminado: silueta redondeada por letra, sin barra recta común. Rellena los huecos inferiores y las contraformas de la base, preservando las curvas superiores y el único orificio de la argolla.
 - La argolla se integra cerca de la parte superior del nombre y sigue el borde local. Los otros dos estilos permanecen disponibles. Pruebas físicas y compatibilidad de asignación automática de filamento pendientes.
+
+## Cambios v0.4
+- Exportación Flash prioritaria: estructura multiparte con archivos de objetos, relaciones, UUID, transformaciones equivalentes y nombre/filamento por parte. Marcadores de formato compatibles con el archivo de referencia de Flash Studio; Nanitek se identifica como diseñador y no incluye perfiles de impresora ni de proceso.
+- Elegir los números de filamentos de base/letras, descargar 3MF Flash y abrir como proyecto desde Archivo → Abrir. Los hexadecimales de la vista no cambian las bobinas ni paleta física. Exportación estándar disponible como alternativa. Compatible estructuralmente en pruebas automáticas; falta verificar la asignación en Flash Studio real.

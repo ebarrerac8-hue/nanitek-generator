@@ -20,3 +20,7 @@ console.log('Ana (margen 2.2 / pared 4), clásica vs cerrada:',classic.grams.toF
 for(const n of ['Noah','Sofía','Lucía','Mía','Joaquín','Ángel','Emma','Liam']){
  const a=generate(n);for(const g of [a.base,a.letters,a.merged])check(g);assert(a.width<=80.001&&a.height<=30.001);console.log('Silueta',n,a.width.toFixed(2),a.height.toFixed(2),a.grams.toFixed(2));
 }
+const adriana=generate('Ejemplo',{background:'#F4AE0B',letters:'#000000'});
+const native=make3mf([adriana],{flash:true,baseSlot:2,lettersSlot:1});
+const parts=unzipSync(native),root=strFromU8(parts['3D/3dmodel.model']),metaXml=strFromU8(parts['Metadata/model_settings.config']);
+assert(root.includes('name="Application">BambuStudio-'));assert(root.includes('p:path="/3D/Objects/object_3.model"'));assert(parts['3D/Objects/object_3.model']);assert(parts['3D/_rels/3dmodel.model.rels']);assert(metaXml.includes('value="Base"')&&metaXml.includes('value="Letras"'));assert(!parts['Metadata/project_settings.config']);writeFileSync('samples/Ejemplo_Flash.3mf',native);writeFileSync('samples/Ejemplo_standard.3mf',make3mf([adriana]));console.log('Native Flash project layout OK');
