@@ -1,6 +1,6 @@
 import createManifold from 'manifold-3d';
 import opentype from 'opentype.js';
-export const defaults={margin:1.8,base:2.4,relief:.6,hole:4.5,wall:2.5,position:0,side:'left',baseStyle:'closed',width:80,height:30,background:'#24283b',letters:'#f6c54c'};
+export const defaults={margin:1.8,base:2.4,relief:.6,hole:4.5,wall:2.5,position:.6,side:'left',baseStyle:'silhouette',width:80,height:30,background:'#24283b',letters:'#f6c54c'};
 export async function engine(fontBytes,wasmUrl){
  const m=await createManifold(wasmUrl?{locateFile:()=>wasmUrl}:{}); m.setup();
  const font=opentype.parse(fontBytes);
@@ -28,6 +28,30 @@ function build(m,font,raw,p){
  const fill=c=>keep(new C(c.toPolygons().filter(q=>area(q)>0)));
  try{
   const original=keep(C.nonZero(outlines(font.getPath(name,0,0,100,{kerning:true}))));
+  // Separate glyph hulls fill the open counters of each letter without
+  // replacing the whole word by a single rectangular backing.
+  const glyphHulls=[];
+  if(p.baseStyle==='silhouette'){
+   font.forEachGlyph(name,0,0,100,{kerning:true},(glyph,x,y,size)=>{
+    const contours=outlines(glyph.getPath(x,y,size));
+    if(contours.length){
+     const g=keep(C.nonZero(contours));if(g.area()<=0)return;
+     for(const part of g.decompose().map(keep)){
+      const hull=keep(part.hull()), floor=part.bounds().min[1], polygons=[];
+      const positive=q=>{if(Math.abs(area(q))>1e-8)polygons.push(area(q)>0?q:q.slice().reverse())};
+      for(const q of part.toPolygons().filter(q=>area(q)>0)){
+       positive(q);
+       for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length];positive([a,b,[b[0],floor],[a[0],floor]])}
+      }
+      // Clip the downward projection to this glyph's own hull. This preserves
+      // round bottoms (o) and upper notches (h) while filling lower openings.
+      const projection=keep(C.nonZero(polygons));
+      glyphHulls.push(keep(projection.intersect(hull)));
+     }
+    }
+   });
+  }
+  const glyphBacking=glyphHulls.length?keep(C.union(glyphHulls)):null;
   let b=original.bounds(),w=b.max[0]-b.min[0],h=b.max[1]-b.min[1];if(!w||!h)throw Error('Nombre sin geometría');
   const ringR=p.hole/2+p.wall;
   let scale=Math.min((p.height-2*p.margin)/h,(p.width-2*p.margin-ringR-p.hole/2-1)/w);
@@ -40,6 +64,7 @@ function build(m,font,raw,p){
    // Closed lower backing: project the outer glyph edges down to a shared baseline.
    // Do this before the rounded margin, preserving letter contours on the upper side.
    let backing=text;
+   if(p.baseStyle==='silhouette'&&glyphBacking){backing=keep(keep(glyphBacking.translate([-b.min[0],-b.min[1]])).scale(scale));}
    if(p.baseStyle==='closed'){
     const rect=text.bounds(), floor=rect.min[1], polygons=[];
     const positive=q=>{if(Math.abs(area(q))>1e-8)polygons.push(area(q)>0?q:q.slice().reverse())};
@@ -53,6 +78,12 @@ function build(m,font,raw,p){
     backing=keep(C.nonZero(polygons));
    }
    base=fill(keep(backing.offset(p.margin,'Round',2,64)));
+   if(p.baseStyle==='silhouette'){
+    // Smooth small notches where the neighbouring rounded halos meet.
+    const expanded=keep(base.offset(1.25,'Round',2,64));
+    const smoothed=keep(expanded.offset(-1.25,'Round',2,64));
+    base=fill(keep(base.add(smoothed)));
+   }
    // Connect each backing island to its nearest neighbour with a rounded 2.8 mm bridge.
    for(let n=0;n<80;n++){
     const parts=base.decompose().map(keep);if(parts.length<=1)break;
@@ -64,7 +95,22 @@ function build(m,font,raw,p){
    ringY=cy+p.position*Math.max(0,(bb.max[1]-bb.min[1])/2-ringR);
    ringside=p.side==='right'?1:-1;
    ringX=(ringside<0?bb.min[0]:bb.max[0])+ringside*(p.hole/2+.6);
+   let attachPoint;
+   if(p.baseStyle==='silhouette'){
+    const xs=[];
+    for(const q of base.toPolygons())for(let i=0;i<q.length;i++){
+     const a=q[i],b=q[(i+1)%q.length];
+     if((a[1]<=ringY&&b[1]>ringY)||(b[1]<=ringY&&a[1]>ringY))xs.push(a[0]+(b[0]-a[0])*(ringY-a[1])/(b[1]-a[1]));
+    }
+    if(xs.length){const edge=ringside<0?Math.min(...xs):Math.max(...xs);attachPoint=[edge,ringY];ringX=edge+ringside*(p.hole/2+.6);}
+    // Move the perforation outward only as much as required to clear letters.
+    for(let j=0;j<60;j++){
+     if(keep(text.intersect(circle(p.hole/2+.25,ringX,ringY))).area()<.0001)break;
+     ringX+=ringside*.2;
+    }
+   }
    let closest,score=Infinity;for(const q of base.toPolygons())for(const v of q){const d=(v[0]-ringX)**2+(v[1]-ringY)**2;if(d<score){score=d;closest=v}}
+   if(attachPoint)closest=attachPoint;
    const outer=circle(ringR,ringX,ringY), inner=circle(p.hole/2,ringX,ringY);
    base=fill(keep(C.union([base,outer,capsule([ringX,ringY],closest,p.wall+.35)])));
    base=keep(base.subtract(inner));
@@ -75,6 +121,7 @@ function build(m,font,raw,p){
   const width=bounds.max[0]-bounds.min[0],height=bounds.max[1]-bounds.min[1];
   if(width>p.width+.001||height>p.height+.001)throw Error('No cabe en las dimensiones elegidas.');
   if(base.decompose().map(keep).length!==1)throw Error('La base quedó desconectada.');
+  if(base.toPolygons().filter(q=>area(q)<0).length!==1)throw Error('La base debe conservar únicamente el orificio de la argolla.');
   if(keep(text.subtract(base)).area()>.005)throw Error('La argolla o borde invade las letras.');
   const warnings=[];
   if(bridgeCount)warnings.push('Se añadieron '+bridgeCount+' puentes redondeados para conectar la base.');

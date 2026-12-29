@@ -1,4 +1,4 @@
-# Nanitek — Generador clásico v0.2.0
+# Nanitek — Generador clásico v0.3.0
 Herramienta de producción interna. Creatividad con propósito.
 
 ## Empezar en Windows
@@ -6,7 +6,7 @@ Herramienta de producción interna. Creatividad con propósito.
 2. Instala Node.js 22.12+ (o 24 LTS). En PowerShell si npm.ps1 está bloqueado, usa npm.cmd.
 3. Ejecuta `npm ci` y `npm run dev`, abre la URL que imprime Vite.
 4. Para una compilación: `npm run build`. La carpeta dist es estática; puedes servirla con `npm run preview`.
-5. La compilación publicada se conserva en docs; para generar dist ejecuta npm run build. Si ya tienes dist; si solo quieres probarlo con Python instalado, desde la carpeta ejecuta `python -m http.server 8000 --directory dist` y abre http://localhost:8000. No abrir index.html directamente mediante doble clic (se requiere HTTP para WASM).
+5. La compilación publicada se conserva en docs; para generar dist ejecuta npm run build. Si solo quieres probarlo con Python instalado, desde la carpeta ejecuta `python -m http.server 8000 --directory dist` y abre http://localhost:8000. No abrir index.html directamente mediante doble clic (se requiere HTTP para WASM).
 
 ## Arquitectura
 - UI HTML/CSS/JS, Vite, Three.js + OrbitControls. No cuenta, servidor de geometría, APIs ni base de datos.
@@ -30,7 +30,11 @@ GitHub Pages puede alojar una app estática de prueba; sus reglas restringen sit
 ## Cambios v0.2
 - Base cerrada por debajo por defecto: cubre todo espacio inferior y conserva contorno superior y agujero. Seleccionar silueta clásica permite volver al estilo anterior.
 - 3MF Flash (prueba) agrega Metadata/model_settings.config con nombres Base/Letras y números de filamento 1 a 4, sin perfiles de máquina. La asignación automática todavía debe validarse en Flash Studio. La exportación 3MF estándar sigue disponible.
-- Abrir samples/Ana_Flash_prueba.3mf (base dorada filamento 2 / letras negras filamento 1). Si falla, usar Ana_base_cerrada.3mf y asignar los colores manualmente.
+- Tras ejecutar npm test, abrir samples/Ana_Flash_prueba.3mf (base dorada filamento 2 / letras negras filamento 1). Si falla, usar Ana_base_cerrada.3mf y asignar los colores manualmente.
 
 ## Publicación
 GitHub Pages: rama main, carpeta /docs. Tras cada cambio, ejecutar npm run build y actualizar docs con el contenido de dist.
+
+## Cambios v0.3
+- Nuevo estilo predeterminado: silueta redondeada por letra, sin barra recta común. Rellena los huecos inferiores y las contraformas de la base, preservando las curvas superiores y el único orificio de la argolla.
+- La argolla se integra cerca de la parte superior del nombre y sigue el borde local. Los otros dos estilos permanecen disponibles. Pruebas físicas y compatibilidad de asignación automática de filamento pendientes.

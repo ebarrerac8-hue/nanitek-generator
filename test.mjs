@@ -17,3 +17,6 @@ const fs=unzipSync(flash);const config=strFromU8(fs['Metadata/model_settings.con
 assert(config.includes('key="extruder" value="2"'));assert(config.includes('value="Base"'));assert(config.includes('value="Letras"'));assert(!fs['Metadata/project_settings.config']);
 writeFileSync('samples/Ana_Flash_prueba.3mf',flash);
 console.log('Ana (margen 2.2 / pared 4), clásica vs cerrada:',classic.grams.toFixed(2),closed.grams.toFixed(2),'g');
+for(const n of ['Noah','Sofía','Lucía','Mía','Joaquín','Ángel','Emma','Liam']){
+ const a=generate(n);for(const g of [a.base,a.letters,a.merged])check(g);assert(a.width<=80.001&&a.height<=30.001);console.log('Silueta',n,a.width.toFixed(2),a.height.toFixed(2),a.grams.toFixed(2));
+}
