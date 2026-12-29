@@ -24,3 +24,29 @@ const adriana=generate('Ejemplo',{background:'#F4AE0B',letters:'#000000'});
 const native=make3mf([adriana],{flash:true,baseSlot:2,lettersSlot:1});
 const parts=unzipSync(native),root=strFromU8(parts['3D/3dmodel.model']),metaXml=strFromU8(parts['Metadata/model_settings.config']);
 assert(root.includes('name="Application">BambuStudio-'));assert(root.includes('p:path="/3D/Objects/object_3.model"'));assert(parts['3D/Objects/object_3.model']);assert(parts['3D/_rels/3dmodel.model.rels']);assert(metaXml.includes('value="Base"')&&metaXml.includes('value="Letras"'));assert(!parts['Metadata/project_settings.config']);writeFileSync('samples/Ejemplo_Flash.3mf',native);writeFileSync('samples/Ejemplo_standard.3mf',make3mf([adriana]));console.log('Native Flash project layout OK');
+
+for(const [n,lines] of [
+ ['Ana Martínez',['Ana','Martínez']],
+ ['Daniel López',['Daniel','López']],
+ ['Valentina García',['Valentina','García']],
+ ['María José | De León',['María José','De León']],
+ ['Iñaki Núñez',['Iñaki','Núñez']],
+ ['Ángel de la Cruz',['Ángel De La','Cruz']],
+ ['Ana',['Ana']],
+ ['Alejandra Victoria | Hernández Gómez',['Alejandra Victoria','Hernández Gómez']]
+]){
+ const a=generate(n,{layout:'double',height:35});
+ assert.deepEqual(a.lines,lines);for(const g of [a.base,a.letters,a.merged])check(g);
+ assert(a.width<=80.001&&a.height<=35.001);assert.equal(a.depth,3);
+ const z=unzipSync(make3mf([a],{flash:true,baseSlot:2,lettersSlot:1}));
+ assert(strFromU8(z['Metadata/model_settings.config']).includes('value="Letras"'));
+ assert.equal(makeSTL(a).length,84+a.merged.triangles.length/3*50);
+ console.log('Dos líneas',a.lines.join(' / '),a.width.toFixed(2),a.height.toFixed(2),a.grams.toFixed(2),a.warnings.join('; '));
+}
+assert.deepEqual(generate('Ana Martínez').lines,['Ana Martínez']);
+assert.throws(()=>generate('Ana |',{layout:'double'}));
+assert.throws(()=>generate('Ana',{height:35}));
+for(const baseStyle of ['classic','closed','silhouette']){
+ const a=generate('Ana Martínez',{layout:'double',height:40,side:'right',baseStyle});
+ for(const g of [a.base,a.letters,a.merged])check(g);assert(a.width<=80.001&&a.height<=40.001);
+}

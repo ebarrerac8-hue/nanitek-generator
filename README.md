@@ -1,4 +1,4 @@
-# Nanitek — Generador clásico v0.4.0
+# Nanitek — Generador clásico v0.5.0
 Herramienta de producción interna. Creatividad con propósito.
 
 ## Empezar en Windows
@@ -42,3 +42,9 @@ GitHub Pages: rama main, carpeta /docs. Tras cada cambio, ejecutar npm run build
 ## Cambios v0.4
 - Exportación Flash prioritaria: estructura multiparte con archivos de objetos, relaciones, UUID, transformaciones equivalentes y nombre/filamento por parte. Marcadores de formato compatibles con el archivo de referencia de Flash Studio; Nanitek se identifica como diseñador y no incluye perfiles de impresora ni de proceso.
 - Elegir los números de filamentos de base/letras, descargar 3MF Flash y abrir como proyecto desde Archivo → Abrir. Los hexadecimales de la vista no cambian las bobinas ni paleta física. Exportación estándar disponible como alternativa. Compatible estructuralmente en pruebas automáticas; falta verificar la asignación en Flash Studio real.
+
+## Cambios v0.5
+- Selector de distribución: una línea (estándar 80 × 30 mm) o dos líneas (80 × 35 mm inicial, altura ajustable hasta 40 mm). Centrado por línea y escala uniforme de todo el texto. Una entrada por llavero; en dos líneas, el último término pasa abajo automáticamente. Para apellidos o nombres compuestos se puede marcar el corte con |, por ejemplo: María José | De León. Un nombre sin espacios queda en una línea.
+- Se conserva la silueta sin otros orificios, un solo cuerpo continuo y las dos partes de color Base/Letras. El registro JSON incluye la distribución y las líneas. Las advertencias de uniones estrechas y texto pequeño siguen activas.
+- Flash Studio v0.4: el usuario confirmó que reconoce los nombres de ambas partes, pero la asignación automática sigue sin funcionar; asignar filamentos manualmente. La nueva geometría debe validarse en el laminador y mediante prototipos.
+- Referencia comercial: solo nombre Q20 individual (4+ Q15 por unidad); nombre y apellido Q25 individual (4+ Q20 por unidad). Sin gestión de ventas incorporada.

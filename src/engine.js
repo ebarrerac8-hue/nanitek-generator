@@ -1,6 +1,6 @@
 import createManifold from 'manifold-3d';
 import opentype from 'opentype.js';
-export const defaults={margin:1.8,base:2.4,relief:.6,hole:4.5,wall:2.5,position:.6,side:'left',baseStyle:'silhouette',width:80,height:30,background:'#24283b',letters:'#f6c54c'};
+export const defaults={margin:1.8,base:2.4,relief:.6,hole:4.5,wall:2.5,position:.6,side:'left',baseStyle:'silhouette',layout:'single',width:80,height:30,background:'#24283b',letters:'#f6c54c'};
 export async function engine(fontBytes,wasmUrl){
  const m=await createManifold(wasmUrl?{locateFile:()=>wasmUrl}:{}); m.setup();
  const font=opentype.parse(fontBytes);
@@ -18,21 +18,49 @@ function outlines(path){
  }}finish();return polys;
 }
 export function normalizeName(raw){return raw.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('es').replace(/(^|[\s-])\p{L}/gu,s=>s.toLocaleUpperCase('es'))}
+// A batch still uses one physical input line per keychain. A pipe selects the
+// line break explicitly; otherwise the last word becomes the second line.
+export function nameLines(raw,layout='single'){
+ const chunks=raw.split('|').map(normalizeName);
+ if(layout==='double'&&chunks.length>1){
+  if(chunks.length!==2||chunks.some(c=>!c))throw Error('Usa un solo separador | entre nombre y apellido.');
+  return chunks;
+ }
+ const name=normalizeName(chunks.join(' '));
+ if(layout==='double'&&name.includes(' ')){const i=name.lastIndexOf(' ');return [name.slice(0,i),name.slice(i+1)]}
+ return [name];
+}
 function mesh(s){if(s.status()!=='NoError'||s.isEmpty())throw Error('No se pudo generar una malla cerrada.');const g=s.getMesh(),v=[]; for(let i=0;i<g.vertProperties.length;i+=g.numProp)v.push(g.vertProperties[i],g.vertProperties[i+1],g.vertProperties[i+2]);return {vertices:v,triangles:Array.from(g.triVerts)}}
 function build(m,font,raw,p){
- const name=normalizeName(raw);if(!name||name.length>48||!/[\p{L}]/u.test(name))throw Error('Introduce un nombre de 1 a 48 caracteres.');if([...name].some(c=>c!==' '&&font.charToGlyphIndex(c)===0))throw Error('La fuente no contiene todos los caracteres.');
- for(const [k,min,max] of [['margin',1.5,2.2],['base',1.6,3.6],['relief',.4,1.2],['hole',4.2,5],['wall',2.5,4],['position',-1,1],['width',30,80],['height',15,30]])if(!Number.isFinite(p[k])||p[k]<min-1e-8||p[k]>max+1e-8)throw Error('Parámetro fuera del rango: '+k);
+ if(!['single','double'].includes(p.layout))throw Error('Distribución no válida.');
+ const lines=nameLines(raw,p.layout),name=lines.join(' ');if(!name||name.length>48||!/[\p{L}]/u.test(name))throw Error('Introduce un nombre de 1 a 48 caracteres.');if([...name].some(c=>c!==' '&&font.charToGlyphIndex(c)===0))throw Error('La fuente no contiene todos los caracteres.');
+ for(const [k,min,max] of [['margin',1.5,2.2],['base',1.6,3.6],['relief',.4,1.2],['hole',4.2,5],['wall',2.5,4],['position',-1,1],['width',30,80],['height',15,p.layout==='double'?40:30]])if(!Number.isFinite(p[k])||p[k]<min-1e-8||p[k]>max+1e-8)throw Error('Parámetro fuera del rango: '+k);
  const owned=[];const keep=x=>(owned.push(x),x);const C=m.CrossSection;
  const circle=(r,x,y)=>{const c=keep(C.circle(r,96));return keep(c.translate([x,y]))};
  const capsule=(a,b,r)=>keep(C.hull([circle(r,...a),circle(r,...b)]));
  const fill=c=>keep(new C(c.toPolygons().filter(q=>area(q)>0)));
  try{
-  const original=keep(C.nonZero(outlines(font.getPath(name,0,0,100,{kerning:true}))));
-  // Separate glyph hulls fill the open counters of each letter without
-  // replacing the whole word by a single rectangular backing.
+  // Build the two rows in font coordinates, centre them horizontally and use
+  // one common isotropic scale for both. Use actual glyph extents, including accents.
+  const rows=lines.map(line=>{
+   const shape=keep(C.nonZero(outlines(font.getPath(line,0,0,100,{kerning:true}))));
+   const bounds=shape.bounds(),w=bounds.max[0]-bounds.min[0],h=bounds.max[1]-bounds.min[1];
+   if(!w||!h||shape.isEmpty())throw Error('Línea sin geometría.');
+   return {line,shape,bounds,w,h};
+  });
+  const rowWidth=Math.max(...rows.map(r=>r.w));
+  let nextTop=0;
+  for(const r of rows){
+   r.dx=(rowWidth-r.w)/2-r.bounds.min[0];
+   r.dy=nextTop-r.bounds.max[1];
+   nextTop-=r.h+6; // gap before offset, in nominal font units
+  }
+  if(rows.length===1){rows[0].dx=0;rows[0].dy=0}
+  const original=rows.length===1?rows[0].shape:keep(C.union(rows.map(r=>keep(r.shape.translate([r.dx,r.dy])))));
+  // Separate glyph hulls follow each row, without adding a rectangular backing.
   const glyphHulls=[];
   if(p.baseStyle==='silhouette'){
-   font.forEachGlyph(name,0,0,100,{kerning:true},(glyph,x,y,size)=>{
+   for(const r of rows)font.forEachGlyph(r.line,0,0,100,{kerning:true},(glyph,x,y,size)=>{
     const contours=outlines(glyph.getPath(x,y,size));
     if(contours.length){
      const g=keep(C.nonZero(contours));if(g.area()<=0)return;
@@ -43,10 +71,9 @@ function build(m,font,raw,p){
        positive(q);
        for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length];positive([a,b,[b[0],floor],[a[0],floor]])}
       }
-      // Clip the downward projection to this glyph's own hull. This preserves
-      // round bottoms (o) and upper notches (h) while filling lower openings.
       const projection=keep(C.nonZero(polygons));
-      glyphHulls.push(keep(projection.intersect(hull)));
+      const glyphPart=keep(projection.intersect(hull));
+      glyphHulls.push(rows.length===1?glyphPart:keep(glyphPart.translate([r.dx,r.dy])));
      }
     }
    });
@@ -127,12 +154,12 @@ function build(m,font,raw,p){
   if(bridgeCount)warnings.push('Se añadieron '+bridgeCount+' puentes redondeados para conectar la base.');
   const eroded=keep(base.offset(-1.2));if(eroded.decompose().map(keep).length!==1)warnings.push('Posibles uniones estrechas: revisar la base en el laminador y hacer prueba física.');
   const thin=keep(text.offset(-.2));if(thin.decompose().map(keep).length!==text.decompose().map(keep).length||thin.area()<text.area()*.20)warnings.push('Algunas letras o acentos pueden tener trazos menores de 0.4 mm.');
-  if(scale*h<9)warnings.push('Texto pequeño: considera un nombre abreviado.');
+  if(rows.some(r=>scale*r.h<9))warnings.push('Texto pequeño: considera un nombre abreviado.');
   if(Math.abs(p.base/.2-Math.round(p.base/.2))>.001||Math.abs(p.relief/.2-Math.round(p.relief/.2))>.001)warnings.push('Las alturas no coinciden con capas de 0.2 mm.');
   const shift=[-bounds.min[0],-bounds.min[1]];
   base=keep(base.translate(shift));text=keep(text.translate(shift));
   const baseSolid=keep(base.extrude(p.base)),lettersSolid=keep(keep(text.extrude(p.relief)).translate([0,0,p.base]));
   const merged=keep(baseSolid.add(lettersSolid));if(merged.decompose().map(keep).length!==1)throw Error('El conjunto 3D no es una sola pieza conectada.');
-  return {name,params:p,width,height,depth:p.base+p.relief,volume:merged.volume(),grams:merged.volume()*1.24/1000,base:mesh(baseSolid),letters:mesh(lettersSolid),merged:mesh(merged),warnings};
+  return {name,lines,params:p,width,height,depth:p.base+p.relief,volume:merged.volume(),grams:merged.volume()*1.24/1000,base:mesh(baseSolid),letters:mesh(lettersSolid),merged:mesh(merged),warnings};
  }finally{for(const o of owned.reverse())o.delete()}
 }
